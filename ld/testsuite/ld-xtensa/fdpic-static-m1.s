@@ -30,8 +30,8 @@ _start:
 
 	movi	a9, m0v1 # no reloc
 	#movi	a10, m0v1@gotoff # error: gotoff for undef weak
-	movi	a11, m0v1@got
-	movi	a12, m0f1@gotfuncdesc
+	movi	a11, m0v1@got # no reloc, 0 in the .got
+	movi	a12, m0f1@gotfuncdesc # no reloc, 0 in the .got
 
 	.globl	m1f1
 	.align	4

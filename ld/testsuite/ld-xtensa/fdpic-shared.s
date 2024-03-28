@@ -1,7 +1,10 @@
 	.data
+	.align	256
 	.globl	m1v1
 	.weak	m2w1
 	.weak	m2w2
+	.hidden __ehdr_start
+	.weak	__ehdr_start
 	.word	0x12345678
 m1v1:
 	.word	m1f1@funcdesc
@@ -9,6 +12,7 @@ m1v1:
 	.word	m2f1@funcdesc
 	.word	m1v2 # relative reloc
 	.word	m2v1 # GLOB_DAT reloc
+	.word	m1v2 + 4
 
 	.section ".data.b"
 	.word	0x23456789
@@ -17,6 +21,7 @@ m1v2:
 	.word	m2v1 # GLOB_DAT reloc
 
 	.text
+	.align	256
 	.globl _start
 _start:
 	movi	a2, m1f1@gotfuncdesc
@@ -30,6 +35,8 @@ _start:
 
 	movi	a9, m2w1@got
 	movi	a10, m2w2@gotfuncdesc
+
+#	movi	a12, __ehdr_start@got
 
 	.globl	m1f1
 	.align	4
