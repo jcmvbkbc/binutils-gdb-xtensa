@@ -628,6 +628,21 @@ elf_xtensa_reloc_type_lookup (bfd *abfd ATTRIBUTE_UNUSED,
 }
 
 static reloc_howto_type *
+elf_xtensa_fdpic_reloc_type_lookup (bfd *abfd,
+				    bfd_reloc_code_real_type code)
+{
+  if (code == BFD_RELOC_32)
+    {
+      TRACE ("BFD_RELOC_32");
+      return &elf_howto_table[(unsigned) R_XTENSA_SYM32 ];
+    }
+  else
+    {
+      return elf_xtensa_reloc_type_lookup (abfd, code);
+    }
+}
+
+static reloc_howto_type *
 elf_xtensa_reloc_name_lookup (bfd *abfd ATTRIBUTE_UNUSED,
 			      const char *r_name)
 {
@@ -1182,7 +1197,8 @@ xtensa_read_table_entries (bfd *abfd,
 	{
 	  bfd_vma sym_off;
 	  unsigned long r_symndx = ELF32_R_SYM (irel->r_info);
-	  BFD_ASSERT (ELF32_R_TYPE (irel->r_info) == R_XTENSA_32);
+	  BFD_ASSERT (ELF32_R_TYPE (irel->r_info) == R_XTENSA_32
+		      || ELF32_R_TYPE (irel->r_info) == R_XTENSA_SYM32);
 
 	  if (get_elf_r_symndx_section (abfd, r_symndx) != section)
 	    continue;
@@ -1502,6 +1518,7 @@ elf_xtensa_check_relocs (bfd *abfd,
 	  break;
 
 	case R_XTENSA_32:
+	case R_XTENSA_SYM32:
 	  tls_type = GOT_NORMAL;
 	  is_got = true;
 	  if (htab->fdpic_p && !(sec->flags & SEC_READONLY))
@@ -3954,6 +3971,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
       switch (r_type)
 	{
 	case R_XTENSA_32:
+	case R_XTENSA_SYM32:
 	case R_XTENSA_PLT:
 	  if ((input_section->flags & SEC_ALLOC) != 0
 	      && ((elf_hash_table (info)->dynamic_sections_created
@@ -3998,7 +4016,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		      outrel.r_addend = rel->r_addend;
 		      rel->r_addend = 0;
 
-		      if (r_type == R_XTENSA_32)
+		      if (r_type == R_XTENSA_32 || r_type == R_XTENSA_SYM32)
 			{
 			  outrel.r_info =
 			    ELF32_R_INFO (h->dynindx, R_XTENSA_GLOB_DAT);
@@ -10546,6 +10564,7 @@ compute_removed_literals (bfd *abfd,
 	 R_XTENSA_PLT then do not consider it.  This may happen when
 	 the difference of two symbols is used in a literal.  */
       if (irel && (ELF32_R_TYPE (irel->r_info) != R_XTENSA_32
+		   && ELF32_R_TYPE (irel->r_info) != R_XTENSA_SYM32
 		   && ELF32_R_TYPE (irel->r_info) != R_XTENSA_PLT))
 	continue;
 
@@ -11943,7 +11962,7 @@ shrink_dynamic_reloc_sections (struct bfd_link_info *info,
 
   dynamic_symbol = elf_xtensa_dynamic_symbol_p (h, info);
 
-  if ((r_type == R_XTENSA_32 || r_type == R_XTENSA_PLT)
+  if ((r_type == R_XTENSA_32 || r_type == R_XTENSA_SYM32 || r_type == R_XTENSA_PLT)
       && (input_section->flags & SEC_ALLOC) != 0
       && (dynamic_symbol
 	  || (bfd_link_pic (info)
@@ -12409,7 +12428,8 @@ relax_property_section (bfd *abfd,
 		remove_this_rel = true;
 	    }
 	  else if (offset_rel
-		   && ELF32_R_TYPE (offset_rel->r_info) == R_XTENSA_32)
+		   && (ELF32_R_TYPE (offset_rel->r_info) == R_XTENSA_32
+		       || ELF32_R_TYPE (offset_rel->r_info) == R_XTENSA_SYM32))
 	    {
 	      if (last_irel)
 		{
@@ -13239,6 +13259,8 @@ static const struct bfd_elf_special_section elf_xtensa_special_sections[] =
 #undef	elf_backend_want_got_plt
 #define elf_backend_want_got_plt	0
 
+#undef	bfd_elf32_bfd_reloc_type_lookup
+#define bfd_elf32_bfd_reloc_type_lookup	     elf_xtensa_fdpic_reloc_type_lookup
 #undef  bfd_elf32_bfd_link_hash_table_create
 #define bfd_elf32_bfd_link_hash_table_create elf_xtensa_fdpic_link_hash_table_create
 #undef  elf_backend_finish_dynamic_sections
