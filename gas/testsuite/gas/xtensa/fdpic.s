@@ -47,3 +47,13 @@ local1:
 	l32r	a2, .LC1
 	l32r	a2, .LC2
 	l32r	a2, .LC3
+
+	.data
+	.globl	dv1
+	.word	0x12345678
+dv1:
+	.word	0
+	.word	dv2 + 4
+dv2:
+	.word	0
+	.word	dv1 + 4
