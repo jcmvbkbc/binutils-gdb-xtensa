@@ -365,6 +365,7 @@ op_placement_info_table op_placement_table;
 #define O_funcdesc		O_md14	/* FUNCDESC relocation */
 #define O_gottpoff	O_md15	/* GOTTPOFF relocation */
 #define O_gottlsdesc	O_md16	/* GOTTLSDESC relocation */
+#define O_secrel	O_md17	/* SECREL relocation */
 
 struct suffix_reloc_map
 {
@@ -394,6 +395,7 @@ static struct suffix_reloc_map suffix_relocs[] =
   SUFFIX_MAP ("funcdesc",	BFD_RELOC_XTENSA_FUNCDESC,		O_funcdesc),
   SUFFIX_MAP ("gottpoff",	BFD_RELOC_XTENSA_TLS_GOTTPOFF,		O_gottpoff),
   SUFFIX_MAP ("gottlsdesc",	BFD_RELOC_XTENSA_GOTTLSDESC,		O_gottlsdesc),
+  SUFFIX_MAP ("secrel",		BFD_RELOC_XTENSA_SECREL,		O_secrel),
 };
 
 
@@ -3354,6 +3356,7 @@ xg_valid_literal_expression (const expressionS *exp)
     case O_gotfuncdesc:
     case O_gotofffuncdesc:
     case O_funcdesc:
+    case O_secrel:
     case O_gottpoff:
     case O_gottlsdesc:
     case O_pcrel:
@@ -4293,6 +4296,7 @@ xg_assemble_literal (/* const */ TInsn *insn)
     case O_gotfuncdesc:
     case O_gotofffuncdesc:
     case O_funcdesc:
+    case O_secrel:
     case O_gottpoff:
     case O_gottlsdesc:
     case O_tlsfunc:
@@ -6127,6 +6131,7 @@ md_apply_fix (fixS *fixP, valueT *valP, segT seg)
     case BFD_RELOC_XTENSA_GOTFUNCDESC:
     case BFD_RELOC_XTENSA_GOTOFFFUNCDESC:
     case BFD_RELOC_XTENSA_FUNCDESC:
+    case BFD_RELOC_XTENSA_SECREL:
       md_number_to_chars (fixpos, val, fixP->fx_size);
       fixP->fx_no_overflow = 0; /* Use the standard overflow check.  */
       break;
@@ -7090,6 +7095,7 @@ emit_single_op (TInsn *orig_insn)
 	  || orig_insn->tok[1].X_op == O_gotfuncdesc
 	  || orig_insn->tok[1].X_op == O_gotofffuncdesc
 	  || orig_insn->tok[1].X_op == O_funcdesc
+	  || orig_insn->tok[1].X_op == O_secrel
 	  || orig_insn->tok[1].X_op == O_gottpoff
 	  || orig_insn->tok[1].X_op == O_gottlsdesc
 	  || orig_insn->tok[1].X_op == O_tlsfunc

@@ -31,6 +31,7 @@ local1:
 	.literal .LC1, v1@gotoff
 	.literal .LC2, v2@gotfuncdesc
 	.literal .LC3, v3@gotofffuncdesc
+	.literal .LC4, f0@secrel
 
 	.literal .LC10, local0@gotofffuncdesc
 	.literal .LC11, local1@gotofffuncdesc
@@ -47,6 +48,9 @@ local1:
 	l32r	a2, .LC1
 	l32r	a2, .LC2
 	l32r	a2, .LC3
+	l32r	a6, .LC4
+	.reloc	., R_XTENSA_GOTSECBASE, f0
+	l32i	a7, a11, 0
 
 	.data
 	.globl	dv1
