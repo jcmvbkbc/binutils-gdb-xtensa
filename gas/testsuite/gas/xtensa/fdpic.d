@@ -1,20 +1,29 @@
 #as: --fdpic
-#objdump: -p -r -j .literal -j .data
+#objdump: -p -r -j .literal -j .data -j .text
 #source: fdpic.s
 
 #...
 FDPIC ABI supplement
 #...
+RELOCATION RECORDS FOR \[\.literal\]:
+#...
 .* R_XTENSA_GOT *v0
 .* R_XTENSA_GOTOFF *v1
 .* R_XTENSA_GOTFUNCDESC *v2
 .* R_XTENSA_GOTOFFFUNCDESC *v3
+.* R_XTENSA_SECREL *f0
 .* R_XTENSA_GOTOFFFUNCDESC *local0
 .* R_XTENSA_GOTOFFFUNCDESC *local1
 .* R_XTENSA_GOTOFFFUNCDESC *.L0
 .* R_XTENSA_GOTOFFFUNCDESC *.L1
 .* R_XTENSA_GOT *.L4\+0x00000001
 .* R_XTENSA_GOTOFF *.L4\+0x00000001
+#...
+RELOCATION RECORDS FOR \[\.text\]:
+#...
+.* R_XTENSA_GOTSECBASE *f0
+#...
+RELOCATION RECORDS FOR \[\.data\]:
 #...
 .* R_XTENSA_FUNCDESC *v4
 #...
