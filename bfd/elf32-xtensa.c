@@ -394,6 +394,13 @@ static reloc_howto_type elf_howto_table[] =
   HOWTO (R_XTENSA_TLS_TPOFF_LOAD, 0, 0, 0, false, 0, complain_overflow_dont,
 	 bfd_elf_xtensa_reloc, "R_XTENSA_TLS_TPOFF_LOAD",
 	 false, 0, 0, false),
+
+  HOWTO (R_XTENSA_SECREL, 0, 4, 32, false, 0, complain_overflow_bitfield,
+	 bfd_elf_generic_reloc, "R_XTENSA_SECREL",
+	 false, 0, 0xffffffff, false),
+  HOWTO (R_XTENSA_GOTSECBASE, 0, 0, 0, false, 0, complain_overflow_dont,
+	 bfd_elf_xtensa_reloc, "R_XTENSA_GOTSECBASE",
+	 false, 0, 0, false),
 };
 
 #if DEBUG_GEN_RELOC
@@ -584,6 +591,14 @@ elf_xtensa_reloc_type_lookup (bfd *abfd ATTRIBUTE_UNUSED,
     case BFD_RELOC_XTENSA_FUNCDESC_VALUE:
       TRACE ("BFD_RELOC_XTENSA_FUNCDESC_VALUE");
       return &elf_howto_table[(unsigned) R_XTENSA_FUNCDESC_VALUE ];
+
+    case BFD_RELOC_XTENSA_SECREL:
+      TRACE ("BFD_RELOC_XTENSA_SECREL");
+      return &elf_howto_table[(unsigned) R_XTENSA_SECREL ];
+
+    case BFD_RELOC_XTENSA_GOTSECBASE:
+      TRACE ("BFD_RELOC_XTENSA_GOTSECBASE");
+      return &elf_howto_table[(unsigned) R_XTENSA_GOTSECBASE ];
 
     default:
       if (code >= BFD_RELOC_XTENSA_SLOT0_OP

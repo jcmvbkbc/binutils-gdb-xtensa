@@ -107,6 +107,8 @@ START_RELOC_NUMBERS (elf_xtensa_reloc_type)
      RELOC_NUMBER (R_XTENSA_TLS_GOT, 74)
      RELOC_NUMBER (R_XTENSA_TLS_TPOFF_PTR, 75)
      RELOC_NUMBER (R_XTENSA_TLS_TPOFF_LOAD, 76)
+     RELOC_NUMBER (R_XTENSA_SECREL, 77)
+     RELOC_NUMBER (R_XTENSA_GOTSECBASE, 78)
 END_RELOC_NUMBERS (R_XTENSA_max)
 
 /* Processor-specific flags for the ELF header e_flags field.  */
