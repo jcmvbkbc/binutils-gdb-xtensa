@@ -6265,6 +6265,10 @@ enum bfd_reloc_code_real
   /* TBD  */
   BFD_RELOC_XTENSA_FUNCDESC_VALUE,
 
+  /* Xtensa section-relative offset and GOT entry for a section base.  */
+  BFD_RELOC_XTENSA_SECREL,
+  BFD_RELOC_XTENSA_GOTSECBASE,
+
   /* Xtensa relocations for backward compatibility.  These have been
      replaced by BFD_RELOC_XTENSA_PDIFF and BFD_RELOC_XTENSA_NDIFF.
      Xtensa relocations to mark the difference of two local symbols.
