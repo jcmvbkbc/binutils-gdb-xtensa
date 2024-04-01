@@ -38,6 +38,14 @@ _start:
 
 #	movi	a12, __ehdr_start@got
 
+	movi	a13, m1f2@secrel
+	.reloc	., R_XTENSA_GOTSECBASE, m1f2
+	l32i	a14, a11, 0
+
+	movi	a13, m1v2@secrel
+	.reloc	., R_XTENSA_GOTSECBASE, m1v2
+	l32i	a14, a11, 0
+
 	.globl	m1f1
 	.align	4
 m1f1:

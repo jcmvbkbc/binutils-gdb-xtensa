@@ -841,6 +841,11 @@ struct elf_xtensa_link_hash_table
 
   /* Fixup section. Used for FDPIC.  */
   asection *srofixup;
+
+  bfd_signed_vma secbase_reloc_cnt;
+  asection *gotsecbase[256];
+  unsigned int gotsecbase_count;
+  bfd_vma gotsecbase_offset;
 };
 
 /* Get the Xtensa ELF linker hash table from a link_info structure.  */
@@ -939,6 +944,37 @@ elf_xtensa_fdpic_link_hash_table_create (bfd *abfd)
       htab->fdpic_p = 1;
     }
   return ret;
+}
+
+
+static bool
+elf_xtensa_fdpic_register_secbase (struct bfd_link_info *info,
+				   asection *sec)
+{
+  struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
+  unsigned int i;
+
+  for (i = 0; i < htab->gotsecbase_count; ++i)
+    if (sec == htab->gotsecbase[i])
+      break;
+
+  if (i == htab->gotsecbase_count)
+    {
+      BFD_ASSERT (htab->gotsecbase_count <
+		  sizeof (htab->gotsecbase) /
+		  sizeof (htab->gotsecbase[0]));
+      htab->gotsecbase[i] = sec;
+      ++htab->gotsecbase_count;
+      htab->elf.sgot->size += 4;
+#if 1
+      if (bfd_link_pic (info))
+	htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+      else
+	htab->srofixup->size += 4;
+#endif
+      return true;
+    }
+  return false;
 }
 
 
@@ -1502,6 +1538,11 @@ elf_xtensa_check_relocs (bfd *abfd,
 	case R_XTENSA_FUNCDESC:
 	  tls_type = GOT_NORMAL;
 	  funcdesc_cnt = true;
+	  break;
+
+	case R_XTENSA_GOTSECBASE:
+	  tls_type = GOT_NORMAL;
+	  ++htab->secbase_reloc_cnt;
 	  break;
 
 	case R_XTENSA_GNU_VTINHERIT:
@@ -2165,6 +2206,23 @@ elf_xtensa_allocate_local_got_size (struct bfd_link_info *info)
 }
 
 
+static void
+alloc_secbase (bfd *output_bfd, struct bfd_link_info *info)
+{
+  struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
+  asection *p;
+
+  htab->gotsecbase_offset = htab->elf.sgot->size;
+  for (p = output_bfd->sections; p ; p = p->next)
+    if ((p->flags & SEC_EXCLUDE) == 0
+	&& (p->flags & SEC_ALLOC) != 0
+	&& !elf_xtensa_fdpic_omit_section_dynsym (output_bfd, info, p))
+      {
+	elf_xtensa_fdpic_register_secbase (info, p);
+      }
+}
+
+
 /* Set the sizes of the dynamic sections.  */
 
 static bool
@@ -2189,6 +2247,11 @@ elf_xtensa_size_dynamic_sections (bfd *output_bfd ATTRIBUTE_UNUSED,
     abort ();
   srelgot = htab->elf.srelgot;
   srelplt = htab->elf.srelplt;
+
+#if 1
+  if (htab->fdpic_p && htab->secbase_reloc_cnt)
+    alloc_secbase (output_bfd, info);
+#endif
 
   if (elf_hash_table (info)->dynamic_sections_created)
     {
@@ -2534,6 +2597,7 @@ elf_xtensa_do_reloc (reloc_howto_type *howto,
     case R_XTENSA_TLS_FUNC:
     case R_XTENSA_TLS_ARG:
     case R_XTENSA_TLS_CALL:
+    case R_XTENSA_GOTSECBASE:
       return bfd_reloc_ok;
 
     case R_XTENSA_ASM_EXPAND:
@@ -2598,6 +2662,7 @@ elf_xtensa_do_reloc (reloc_howto_type *howto,
     case R_XTENSA_TLS_TPOFF:
     case R_XTENSA_TLS_GOTTPOFF:
     case R_XTENSA_SYM32:
+    case R_XTENSA_SECREL:
       bfd_put_32 (abfd, relocation, contents + address);
       return bfd_reloc_ok;
     }
@@ -3400,6 +3465,69 @@ replace_fdpic_tls_insn (Elf_Internal_Rela *rel,
   return true;
 }
 
+static bool
+adjust_fdpic_ls_insn (Elf_Internal_Rela *rel,
+		      bfd *abfd,
+		      asection *input_section,
+		      bfd_byte *contents,
+		      uint32 off,
+		      char **error_message)
+{
+  static xtensa_insnbuf ibuff = NULL;
+  static xtensa_insnbuf sbuff = NULL;
+  xtensa_isa isa = xtensa_default_isa;
+  xtensa_format fmt;
+  xtensa_opcode op;
+  bfd_size_type input_size;
+
+  if (ibuff == NULL)
+    {
+      ibuff = xtensa_insnbuf_alloc (isa);
+      sbuff = xtensa_insnbuf_alloc (isa);
+    }
+
+  input_size = bfd_get_section_limit (abfd, input_section);
+
+  /* Read the instruction into a buffer and decode the opcode.  */
+  xtensa_insnbuf_from_chars (isa, ibuff, contents + rel->r_offset,
+			     input_size - rel->r_offset);
+  fmt = xtensa_format_decode (isa, ibuff);
+  if (fmt == XTENSA_UNDEFINED)
+    {
+      *error_message = "cannot decode instruction format";
+      return false;
+    }
+
+  BFD_ASSERT (xtensa_format_num_slots (isa, fmt) == 1);
+  xtensa_format_get_slot (isa, fmt, 0, ibuff, sbuff);
+
+  op = xtensa_opcode_decode (isa, fmt, 0, sbuff);
+  if (op == XTENSA_UNDEFINED)
+    {
+      *error_message = "cannot decode instruction opcode";
+      return false;
+    }
+
+  if (op != get_l32i_opcode () && op != get_l32in_opcode ())
+    {
+      *error_message = "unsupported instruction GOTSECBASE";
+      return false;
+    }
+
+  if (xtensa_operand_encode (isa, op, 2, &off) != 0
+      || xtensa_operand_set_field (isa, op, 2, fmt, 0, sbuff, off) != 0)
+    {
+      *error_message = "cannot encode new offset for GOTSECBASE";
+      return false;
+    }
+
+  xtensa_format_set_slot (isa, fmt, 0, ibuff, sbuff);
+  xtensa_insnbuf_to_chars (isa, ibuff, contents + rel->r_offset,
+			   input_size - rel->r_offset);
+
+  return true;
+}
+
 /* Add an FDPIC read-only fixup.  */
 static void
 elf_xtensa_add_rofixup (bfd *output_bfd, asection *srofixup, bfd_vma offset)
@@ -3419,7 +3547,8 @@ elf_xtensa_add_dynreloc (bfd *output_bfd,
 {
   struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
 
-  if (ELF32_R_TYPE (outrel->r_info) == R_XTENSA_SYM32
+  if ((ELF32_R_TYPE (outrel->r_info) == R_XTENSA_SYM32
+       || ELF32_R_TYPE (outrel->r_info) == R_XTENSA_NONE)
       && htab->fdpic_p && ! bfd_link_pic (info))
     {
       elf_xtensa_add_rofixup (output_bfd, htab->srofixup, outrel->r_offset);
@@ -3477,6 +3606,41 @@ elf_xtensa_fill_funcdesc (bfd *output_bfd,
 		  sgot->contents + offset + 4);
     }
   *funcdesc_offset |= 1;
+}
+
+static void
+add_secbase_relocs (bfd *output_bfd,
+		    struct bfd_link_info *info)
+{
+  struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
+
+  if (htab->elf.sgot)
+    {
+      asection *srelgot, *sgot;
+      unsigned int i;
+
+      srelgot = htab->elf.srelgot;
+      sgot = htab->elf.sgot;
+
+      for (i = 0; i < htab->gotsecbase_count; ++i)
+	{
+	  Elf_Internal_Rela outrel;
+	  asection *sec = htab->gotsecbase[i];
+	  bfd_vma offset = htab->gotsecbase_offset + i * 4;
+	  int dynindx = elf_section_data (sec)->dynindx;
+
+	  bfd_put_32 (output_bfd, sec->vma, sgot->contents + offset);
+#if 1
+	  outrel.r_offset = sgot->output_section->vma + offset;
+	  outrel.r_addend = 0;
+	  if (dynindx)
+	    outrel.r_info = ELF32_R_INFO (dynindx, R_XTENSA_SYM32);
+	  else
+	    outrel.r_info = ELF32_R_INFO (0, R_XTENSA_NONE);
+	  elf_xtensa_add_dynreloc (output_bfd, info, srelgot, &outrel);
+#endif
+	}
+    }
 }
 
 #define IS_XTENSA_TLS_RELOC(R_TYPE) \
@@ -4207,6 +4371,39 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 
 	      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
 	      rel->r_addend = 0;
+	    }
+	  break;
+
+	case R_XTENSA_SECREL:
+	  BFD_ASSERT (sec != NULL);
+	  BFD_ASSERT (sec->output_section != NULL);
+	  relocation -= sec->output_section->vma;
+	  break;
+
+	case R_XTENSA_GOTSECBASE:
+	    {
+	      unsigned int i;
+
+	      if (htab->secbase_reloc_cnt)
+		{
+		  add_secbase_relocs (output_bfd, info);
+		  htab->secbase_reloc_cnt = 0;
+		}
+	      BFD_ASSERT (sec != NULL);
+	      BFD_ASSERT (sec->output_section != NULL);
+	      for (i = 0; i < htab->gotsecbase_count; ++i)
+		if (htab->gotsecbase[i] == sec->output_section)
+		  {
+		    bfd_vma offset = htab->gotsecbase_offset + 4 * i;
+
+		    if (! adjust_fdpic_ls_insn (rel, input_bfd, input_section,
+						contents, offset, &error_message))
+		      (*info->callbacks->reloc_dangerous)
+			(info, error_message,
+			 input_bfd, input_section, rel->r_offset);
+		    break;
+		  }
+	      unresolved_reloc = false;
 	    }
 	  break;
 
@@ -13028,7 +13225,7 @@ static const struct bfd_elf_special_section elf_xtensa_special_sections[] =
 #define ELF_OSABI			ELFOSABI_XTENSA_FDPIC
 
 #undef	elf_backend_got_header_size
-#define elf_backend_got_header_size	16
+#define elf_backend_got_header_size	12
 #undef	elf_backend_want_got_plt
 #define elf_backend_want_got_plt	0
 
