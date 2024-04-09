@@ -809,6 +809,11 @@ struct elf_xtensa_obj_tdata
    && elf_tdata (bfd) != NULL \
    && elf_object_id (bfd) == XTENSA_ELF_DATA)
 
+#define SYMBOL_FUNCDESC_LOCAL(info, h) \
+  (!(h) || (h)->dynindx < 0 || (h)->forced_local \
+   || (info)->symbolic \
+   || !elf_hash_table (info)->dynamic_sections_created)
+
 static bool
 elf_xtensa_mkobject (bfd *abfd)
 {
@@ -2028,12 +2033,12 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
     {
       asection *s = htab->elf.sgot;
 
-      if (! elf_xtensa_dynamic_symbol_p (h, info))
+      if (SYMBOL_FUNCDESC_LOCAL (info, h))
 	elf_xtensa_allocate_funcdesc (info, eh);
 
       eh->fdpic_cnts.gotfuncdesc_offset = s->size;
       s->size += 4;
-      if (elf_xtensa_dynamic_symbol_p (&eh->elf, info)
+      if (!SYMBOL_FUNCDESC_LOCAL (info, h)
 	  || bfd_link_pic (info))
 	htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
       else
@@ -4005,7 +4010,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		      int need_reloc = 1;
 
 		      outrel.r_offset = relocation + sgot->output_section->vma;
-		      if (dynamic_symbol)
+		      if (!SYMBOL_FUNCDESC_LOCAL (info, h))
 			{
 			  outrel.r_info = ELF32_R_INFO (h->dynindx, R_XTENSA_FUNCDESC);
 			  outrel.r_addend = rel->r_addend;
