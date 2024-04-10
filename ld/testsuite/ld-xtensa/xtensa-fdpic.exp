@@ -23,13 +23,23 @@ if { !([istarget "xtensa*-*-*fdpic"]) } {
     return
 }
 
+run_dump_test "fdpic-gotfuncdesc-static-pde"
+run_dump_test "fdpic-gotfuncdesc-static-pie"
 run_dump_test "fdpic-static"
 run_dump_test "fdpic-tls-exec-static"
 
 if {[check_shared_lib_support]} {
+	run_dump_test "fdpic-gotfuncdesc-shared"
 	run_dump_test "fdpic-shared"
 	run_dump_test "fdpic-shared-symbolic"
 	run_dump_test "fdpic-tls-shared"
+}
+
+if {[check_shared_lib_support]
+    && [ld_assemble $as $srcdir/$subdir/fdpic-gotfuncdesc-m2.s tmpdir/fdpic-gotfuncdesc-m2.o]
+    && [ld_link $ld tmpdir/fdpic-gotfuncdesc-m2.so "-shared tmpdir/fdpic-gotfuncdesc-m2.o"] } {
+      run_dump_test "fdpic-gotfuncdesc-pde"
+      run_dump_test "fdpic-gotfuncdesc-pie"
 }
 
 if {[check_shared_lib_support]
