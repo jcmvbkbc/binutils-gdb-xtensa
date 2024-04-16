@@ -2005,14 +2005,6 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
 
   if (eh->fdpic_cnts.gotofffuncdesc_cnt)
     {
-      /* Symbol musn't be exported.  */
-      if (h->dynindx != -1)
-	{
-	  fprintf (stderr, "%s: symbol: %s\n",
-		   __func__, h->root.root.string);
-	  //abort ();
-	}
-
       elf_xtensa_allocate_funcdesc (info, eh);
     }
 
@@ -4163,6 +4155,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		}
 
 	      relocation = (*pfuncdesc & ~1) + sgot->output_offset;
+	      unresolved_reloc = false;
 	      elf_xtensa_fill_funcdesc (output_bfd, info, pfuncdesc,
 					sec, dynamic_symbol ? dynindx : -1,
 					target);
