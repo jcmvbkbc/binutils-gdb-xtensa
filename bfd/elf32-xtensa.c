@@ -748,6 +748,13 @@ struct xtensa_fdpic_cnts
   bfd_vma funcdesc_offset;
   bfd_vma gotfuncdesc_offset;
   bfd_vma got_offset;
+
+  /* debug */
+  bfd_vma rofixup_alloc;
+  bfd_vma srel_alloc;
+
+  bfd_vma rofixup_used;
+  bfd_vma srel_used;
 };
 
 struct elf_xtensa_link_hash_entry
@@ -873,11 +880,7 @@ elf_xtensa_link_hash_newfunc (struct bfd_hash_entry *entry,
       eh->tlsfunc_refcount = 0;
       eh->tls_type = GOT_UNKNOWN;
 
-      eh->fdpic_cnts.funcdesc_cnt = 0;
-      eh->fdpic_cnts.gotfuncdesc_cnt = 0;
-      eh->fdpic_cnts.gotofffuncdesc_cnt = 0;
-      eh->fdpic_cnts.dataref_cnt = 0;
-      eh->fdpic_cnts.got_cnt = 0;
+      memset (&eh->fdpic_cnts, 0, sizeof (eh->fdpic_cnts));
       eh->fdpic_cnts.funcdesc_offset = (bfd_vma) -1;
       eh->fdpic_cnts.gotfuncdesc_offset = (bfd_vma) -1;
       eh->fdpic_cnts.got_offset = (bfd_vma) -1;
@@ -1893,6 +1896,24 @@ elf_xtensa_adjust_dynamic_symbol (struct bfd_link_info *info ATTRIBUTE_UNUSED,
 }
 
 static void
+elf_xtensa_allocate_srelgot (struct elf_xtensa_link_hash_table *htab,
+			     struct xtensa_fdpic_cnts *fdpic_cnts,
+			     size_t size)
+{
+  htab->elf.srelgot->size += size;
+  fdpic_cnts->srel_alloc += size;
+}
+
+static void
+elf_xtensa_allocate_rofixup (struct elf_xtensa_link_hash_table *htab,
+			     struct xtensa_fdpic_cnts *fdpic_cnts,
+			     size_t size)
+{
+  htab->srofixup->size += size;
+  fdpic_cnts->rofixup_alloc += size;
+}
+
+static void
 elf_xtensa_allocate_funcdesc (struct bfd_link_info *info,
 			      struct elf_xtensa_link_hash_entry *eh)
 {
@@ -1906,35 +1927,39 @@ elf_xtensa_allocate_funcdesc (struct bfd_link_info *info,
       if (bfd_link_pic (info))
 	{
 	  if (elf_xtensa_dynamic_symbol_p (&eh->elf, info))
-	    htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+	    elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+					 sizeof (Elf32_External_Rela));
 	  else
-	    htab->elf.srelgot->size += 2 * sizeof (Elf32_External_Rela);
+	    elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+					 2 * sizeof (Elf32_External_Rela));
 	}
       else
 	{
 	  if (elf_xtensa_dynamic_symbol_p (&eh->elf, info))
-	    htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+	    elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+					 sizeof (Elf32_External_Rela));
 	  else
-	    htab->srofixup->size += 8;
+	    elf_xtensa_allocate_rofixup (htab, &eh->fdpic_cnts, 8);
 	}
     }
 }
 
 static void
 elf_xtensa_allocate_local_funcdesc (struct bfd_link_info *info,
-				    struct xtensa_fdpic_cnts *lc)
+				    struct xtensa_fdpic_cnts *fdpic_cnts)
 {
-  if (lc->funcdesc_offset == (bfd_vma) -1)
+  if (fdpic_cnts->funcdesc_offset == (bfd_vma) -1)
     {
       struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
       asection *s = htab->elf.sgot;
 
-      lc->funcdesc_offset = s->size;
+      fdpic_cnts->funcdesc_offset = s->size;
       s->size += 8;
       if (bfd_link_pic (info))
-	htab->elf.srelgot->size += 2 * sizeof (Elf32_External_Rela);
+	elf_xtensa_allocate_srelgot (htab, fdpic_cnts,
+				     2 * sizeof (Elf32_External_Rela));
       else
-	htab->srofixup->size += 8;
+	elf_xtensa_allocate_rofixup (htab, fdpic_cnts, 8);
     }
 }
 
@@ -1989,7 +2014,8 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
 	      BFD_ASSERT (eh->fdpic_cnts.got_offset == (bfd_vma) -1);
 	      eh->fdpic_cnts.got_offset = s->size;
 	      s->size += 8;
-	      htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+	      elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+					   sizeof (Elf32_External_Rela));
 	    }
 	  /* this is done below by the regular code
 	  else if (eh->fdpic_cnts.got_cnt)
@@ -2036,10 +2062,12 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
     {
       if (elf_xtensa_dynamic_symbol_p (&eh->elf, info)
 	  || bfd_link_pic (info))
-	htab->elf.srelgot->size += (eh->fdpic_cnts.dataref_cnt
-				    * sizeof (Elf32_External_Rela));
+	elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+				     eh->fdpic_cnts.dataref_cnt
+				     * sizeof (Elf32_External_Rela));
       else
-	htab->srofixup->size += eh->fdpic_cnts.dataref_cnt * 4;
+	elf_xtensa_allocate_rofixup (htab, &eh->fdpic_cnts,
+				     eh->fdpic_cnts.dataref_cnt * 4);
     }
 
   if (eh->fdpic_cnts.gotofffuncdesc_cnt)
@@ -2058,9 +2086,10 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
       s->size += 4;
       if (!SYMBOL_FUNCDESC_LOCAL (info, h)
 	  || bfd_link_pic (info))
-	htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+	elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+				     sizeof (Elf32_External_Rela));
       else
-	htab->srofixup->size += 4;
+	elf_xtensa_allocate_rofixup (htab, &eh->fdpic_cnts, 4);
     }
 
   if (eh->fdpic_cnts.funcdesc_cnt)
@@ -2070,10 +2099,12 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
 
       if (elf_xtensa_dynamic_symbol_p (&eh->elf, info)
 	  || bfd_link_pic (info))
-	htab->elf.srelgot->size +=
-	  eh->fdpic_cnts.funcdesc_cnt * sizeof (Elf32_External_Rela);
+	elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+				     eh->fdpic_cnts.funcdesc_cnt
+				     * sizeof (Elf32_External_Rela));
       else
-	htab->srofixup->size += eh->fdpic_cnts.funcdesc_cnt * 4;
+	elf_xtensa_allocate_rofixup (htab, &eh->fdpic_cnts,
+				     eh->fdpic_cnts.funcdesc_cnt * 4);
     }
 
   if (eh->fdpic_cnts.got_cnt)
@@ -2085,9 +2116,10 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
       if (elf_xtensa_dynamic_symbol_p (&eh->elf, info)
 	  || (eh->tls_type & GOT_TLS_ANY)
 	  || bfd_link_pic (info))
-	htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+	elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
+				     sizeof (Elf32_External_Rela));
       else
-	htab->srofixup->size += 4;
+	elf_xtensa_allocate_rofixup (htab, &eh->fdpic_cnts, 4);
     }
 
   return true;
@@ -2143,17 +2175,20 @@ elf_xtensa_allocate_local_got_size (struct bfd_link_info *info)
 	  if (!htab->fdpic_p)
 	    {
 	      if (local_got_refcounts[j] > 0)
-		htab->elf.srelgot->size += (local_got_refcounts[j]
-					    * sizeof (Elf32_External_Rela));
+		elf_xtensa_allocate_srelgot (htab, lc,
+					     local_got_refcounts[j]
+					     * sizeof (Elf32_External_Rela));
 	    }
 
 	  if (lc->dataref_cnt)
 	    {
 	      if (bfd_link_pic (info))
-		htab->elf.srelgot->size += (lc->dataref_cnt
-					    * sizeof (Elf32_External_Rela));
+		elf_xtensa_allocate_srelgot (htab, lc,
+					     lc->dataref_cnt
+					     * sizeof (Elf32_External_Rela));
 	      else
-		htab->srofixup->size += lc->dataref_cnt * 4;
+		elf_xtensa_allocate_rofixup (htab, lc,
+					     lc->dataref_cnt * 4);
 	    }
 
 	  if (lc->got_cnt)
@@ -2164,9 +2199,10 @@ elf_xtensa_allocate_local_got_size (struct bfd_link_info *info)
 	      lc->got_offset = s->size;
 	      s->size += 4;
 	      if (bfd_link_pic (info))
-		htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+		elf_xtensa_allocate_srelgot (htab, lc,
+					     sizeof (Elf32_External_Rela));
 	      else
-		htab->srofixup->size += 4;
+		elf_xtensa_allocate_rofixup (htab, lc, 4);
 	    }
 
 	  if (lc->gotfuncdesc_cnt)
@@ -2176,9 +2212,10 @@ elf_xtensa_allocate_local_got_size (struct bfd_link_info *info)
 	      lc->gotfuncdesc_offset = s->size;
 	      s->size += 4;
 	      if (bfd_link_pic (info))
-		htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+		elf_xtensa_allocate_srelgot (htab, lc,
+					     sizeof (Elf32_External_Rela));
 	      else
-		htab->srofixup->size += 4;
+		elf_xtensa_allocate_rofixup (htab, lc, 4);
 	    }
 
 	  if (lc->gotfuncdesc_cnt
@@ -2186,10 +2223,12 @@ elf_xtensa_allocate_local_got_size (struct bfd_link_info *info)
 	      || lc->funcdesc_cnt)
 	    {
 	      if (bfd_link_pic (info))
-		htab->elf.srelgot->size += (lc->funcdesc_cnt
-					    * sizeof (Elf32_External_Rela));
+		elf_xtensa_allocate_srelgot (htab, lc,
+					     lc->funcdesc_cnt
+					     * sizeof (Elf32_External_Rela));
 	      else
-		htab->srofixup->size += lc->funcdesc_cnt * 4;
+		elf_xtensa_allocate_rofixup (htab, lc,
+					     lc->funcdesc_cnt * 4);
 	      elf_xtensa_allocate_local_funcdesc (info, lc);
 	    }
 
@@ -2201,7 +2240,8 @@ elf_xtensa_allocate_local_got_size (struct bfd_link_info *info)
 	      lc->got_offset = s->size;
 	      s->size += 8;
 	      BFD_ASSERT (bfd_link_pic (info));
-	      htab->elf.srelgot->size += sizeof (Elf32_External_Rela);
+	      elf_xtensa_allocate_srelgot (htab, lc,
+					   sizeof (Elf32_External_Rela));
 	    }
 	}
     }
@@ -3543,7 +3583,8 @@ static void
 elf_xtensa_add_dynreloc (bfd *output_bfd,
 			 struct bfd_link_info *info,
 			 asection *srel,
-			 const Elf_Internal_Rela *outrel)
+			 const Elf_Internal_Rela *outrel,
+			 struct xtensa_fdpic_cnts *fdpic_cnts)
 {
   struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
 
@@ -3551,6 +3592,11 @@ elf_xtensa_add_dynreloc (bfd *output_bfd,
        || ELF32_R_TYPE (outrel->r_info) == R_XTENSA_NONE)
       && htab->fdpic_p && ! bfd_link_pic (info))
     {
+      if (fdpic_cnts)
+	{
+	  BFD_ASSERT (fdpic_cnts->rofixup_used < fdpic_cnts->rofixup_alloc);
+	  fdpic_cnts->rofixup_used += 4;
+	}
       elf_xtensa_add_rofixup (output_bfd, htab->srofixup, outrel->r_offset);
     }
   else
@@ -3558,6 +3604,12 @@ elf_xtensa_add_dynreloc (bfd *output_bfd,
       bfd_byte *loc;
 
       BFD_ASSERT (srel != NULL);
+      if (fdpic_cnts)
+	{
+	  BFD_ASSERT (fdpic_cnts->srel_used < fdpic_cnts->srel_alloc);
+	  fdpic_cnts->srel_used += sizeof (Elf32_External_Rela);
+	}
+
       loc = srel->contents + srel->reloc_count++ * sizeof (Elf32_External_Rela);
       bfd_elf32_swap_reloca_out (output_bfd, outrel, loc);
       BFD_ASSERT (sizeof (Elf32_External_Rela) * srel->reloc_count <= srel->size);
@@ -3586,21 +3638,21 @@ elf_xtensa_fill_funcdesc (bfd *output_bfd,
     {
       outrel.r_info = ELF32_R_INFO (dynindx, R_XTENSA_FUNCDESC_VALUE);
       outrel.r_addend = 0;
-      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel, fdpic_cnts);
     }
   else
     {
       dynindx = elf_section_data (sec->output_section)->dynindx;
       outrel.r_info = ELF32_R_INFO (dynindx, R_XTENSA_SYM32);
       outrel.r_addend = target - sec->output_section->vma;
-      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel, fdpic_cnts);
       bfd_put_32 (output_bfd, target, sgot->contents + offset);
 
       dynindx = elf_section_data (sgot->output_section)->dynindx;
       outrel.r_info = ELF32_R_INFO (dynindx, R_XTENSA_SYM32);
       outrel.r_offset += 4;
       outrel.r_addend = sgot->output_offset;
-      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel, fdpic_cnts);
       bfd_put_32 (output_bfd,
 		  sgot->output_offset + sgot->output_section->vma,
 		  sgot->contents + offset + 4);
@@ -3636,7 +3688,7 @@ add_secbase_relocs (bfd *output_bfd,
 	    outrel.r_info = ELF32_R_INFO (dynindx, R_XTENSA_SYM32);
 	  else
 	    outrel.r_info = ELF32_R_INFO (0, R_XTENSA_NONE);
-	  elf_xtensa_add_dynreloc (output_bfd, info, srelgot, &outrel);
+	  elf_xtensa_add_dynreloc (output_bfd, info, srelgot, &outrel, NULL);
 	}
     }
 }
@@ -4045,7 +4097,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 	       * that is in the data segment
 	       */
 	      if (!htab->fdpic_p || !(input_section->flags & SEC_READONLY))
-		elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+		elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel, NULL);
 	    }
 	  else if (r_type == R_XTENSA_ASM_EXPAND && dynamic_symbol)
 	    {
@@ -4114,7 +4166,8 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		    }
 
 		  if (need_reloc)
-		    elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+		    elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
+					     fdpic_cnts);
 		  fdpic_cnts->got_offset |= 1;
 		}
 
@@ -4197,7 +4250,8 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		    }
 
 		  if (need_reloc)
-		    elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+		    elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
+					     fdpic_cnts);
 
 		  fdpic_cnts->gotfuncdesc_offset |= 1;
 		}
@@ -4269,7 +4323,8 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		  outrel.r_addend = dynamic_symbol
 		    ? rel->r_addend
 		    : target - dtpoff_base (info);
-		  elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+		  elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
+					   fdpic_cnts);
 		  fdpic_cnts->got_offset |= 1;
 		}
 
@@ -4357,7 +4412,8 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 					    sec, -1, target);
 		}
 
-	      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+	      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
+				       fdpic_cnts);
 	      rel->r_addend = 0;
 	    }
 	  break;
@@ -4477,7 +4533,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		unresolved_reloc = false;
 
 		BFD_ASSERT (srel);
-		elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel);
+		elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel, NULL);
 	      }
 	  }
 	  break;
