@@ -4110,7 +4110,6 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 
 	case R_XTENSA_GOT:
 	    {
-	      struct elf_xtensa_link_hash_entry *eh;
 	      asection *srel = htab->elf.srelgot;
 	      asection *sgot = htab->elf.sgot;
 	      bfd_vma target = relocation + rel->r_addend;
@@ -4120,14 +4119,9 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		return bfd_reloc_notsupported;
 
 	      if (h)
-		{
-		  eh = elf_xtensa_hash_entry (h);
-		  fdpic_cnts = &eh->fdpic_cnts;
-		}
+		  fdpic_cnts = &elf_xtensa_hash_entry (h)->fdpic_cnts;
 	      else
-		{
 		  fdpic_cnts = elf_xtensa_local_fdpic_cnts (input_bfd) + r_symndx;
-		}
 
 	      relocation = (fdpic_cnts->got_offset & ~1) + sgot->output_offset;
 	      unresolved_reloc = false;
@@ -4197,16 +4191,9 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		return bfd_reloc_notsupported;
 
 	      if (h)
-		{
-		  struct elf_xtensa_link_hash_entry *eh;
-
-		  eh = elf_xtensa_hash_entry (h);
-		  fdpic_cnts = &eh->fdpic_cnts;
-		}
+		  fdpic_cnts = &elf_xtensa_hash_entry (h)->fdpic_cnts;
 	      else
-		{
 		  fdpic_cnts = elf_xtensa_local_fdpic_cnts (input_bfd) + r_symndx;
-		}
 
 	      relocation = (fdpic_cnts->gotfuncdesc_offset & ~1)
 		+ sgot->output_offset;
@@ -4263,7 +4250,6 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 	case R_XTENSA_GOTTLSDESC:
 	case R_XTENSA_TLS_GOTTPOFF:
 	    {
-	      struct elf_xtensa_link_hash_entry *eh;
 	      asection *srel = htab->elf.srelgot;
 	      asection *sgot = htab->elf.sgot;
 	      bfd_vma target = relocation + rel->r_addend;
@@ -4299,14 +4285,9 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		}
 
 	      if (h)
-		{
-		  eh = elf_xtensa_hash_entry (h);
-		  fdpic_cnts = &eh->fdpic_cnts;
-		}
+		  fdpic_cnts = &elf_xtensa_hash_entry (h)->fdpic_cnts;
 	      else
-		{
 		  fdpic_cnts = elf_xtensa_local_fdpic_cnts (input_bfd) + r_symndx;
-		}
 
 	      relocation = (fdpic_cnts->got_offset & ~1) + sgot->output_offset;
 	      unresolved_reloc = false;
@@ -4334,30 +4315,22 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 
 	case R_XTENSA_GOTOFFFUNCDESC:
 	    {
-	      struct elf_xtensa_link_hash_entry *eh;
 	      asection *sgot = htab->elf.sgot;
 	      bfd_vma target = relocation + rel->r_addend;
 	      struct xtensa_fdpic_cnts *fdpic_cnts;
-	      int dynindx = -1;
 
 	      if (sgot == NULL)
 		return bfd_reloc_notsupported;
 
 	      if (h)
-		{
-		  eh = elf_xtensa_hash_entry (h);
-		  fdpic_cnts = &eh->fdpic_cnts;
-		  dynindx = h->dynindx;
-		}
+		  fdpic_cnts = &elf_xtensa_hash_entry (h)->fdpic_cnts;
 	      else
-		{
 		  fdpic_cnts = elf_xtensa_local_fdpic_cnts (input_bfd) + r_symndx;
-		}
 
 	      relocation = (fdpic_cnts->funcdesc_offset & ~1) + sgot->output_offset;
 	      unresolved_reloc = false;
 	      elf_xtensa_fill_funcdesc (output_bfd, info, fdpic_cnts,
-					sec, dynamic_symbol ? dynindx : -1,
+					sec, dynamic_symbol ? h->dynindx : -1,
 					target);
 	      rel->r_addend = 0;
 	    }
@@ -4365,7 +4338,6 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 
 	case R_XTENSA_FUNCDESC:
 	    {
-	      struct elf_xtensa_link_hash_entry *eh;
 	      asection *srel = htab->elf.srelgot;
 	      asection *sgot = htab->elf.sgot;
 	      Elf_Internal_Rela outrel;
@@ -4376,14 +4348,9 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		return bfd_reloc_notsupported;
 
 	      if (h)
-		{
-		  eh = elf_xtensa_hash_entry (h);
-		  fdpic_cnts = &eh->fdpic_cnts;
-		}
+		  fdpic_cnts = &elf_xtensa_hash_entry (h)->fdpic_cnts;
 	      else
-		{
 		  fdpic_cnts = elf_xtensa_local_fdpic_cnts (input_bfd) + r_symndx;
-		}
 
 	      relocation = (fdpic_cnts->funcdesc_offset & ~1) + sgot->output_offset
 		+ sgot->output_section->vma;
