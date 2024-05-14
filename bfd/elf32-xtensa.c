@@ -4343,6 +4343,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 	      Elf_Internal_Rela outrel;
 	      bfd_vma target = relocation + rel->r_addend;
 	      struct xtensa_fdpic_cnts *fdpic_cnts;
+	      int need_reloc = 1;
 
 	      if (sgot == NULL)
 		return bfd_reloc_notsupported;
@@ -4367,7 +4368,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		  unresolved_reloc = false;
 		  relocation = 0;
 		}
-	      else
+	      else if (!h || h->root.type != bfd_link_hash_undefweak)
 		{
 		  int dynindx;
 
@@ -4378,9 +4379,12 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 		  elf_xtensa_fill_funcdesc (output_bfd, info, fdpic_cnts,
 					    sec, -1, target);
 		}
+	      else
+		need_reloc = 0;
 
-	      elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
-				       fdpic_cnts);
+	      if (need_reloc)
+		elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
+					 fdpic_cnts);
 	      rel->r_addend = 0;
 	    }
 	  break;
