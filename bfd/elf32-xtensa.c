@@ -5001,6 +5001,36 @@ elf_xtensa_finish_dynamic_sections (bfd *output_bfd,
   return true;
 }
 
+
+static bool
+elf_xtensa_fdpic_symbol_check_alloc (struct elf_link_hash_entry *h,
+				     void *arg ATTRIBUTE_UNUSED)
+{
+  struct elf_xtensa_link_hash_entry *eh = elf_xtensa_hash_entry (h);
+
+  if (h->root.type == bfd_link_hash_indirect)
+    return true;
+  if (eh->fdpic_cnts.rofixup_alloc != eh->fdpic_cnts.rofixup_used
+      || eh->fdpic_cnts.srel_alloc != eh->fdpic_cnts.srel_used)
+    {
+      fprintf (stderr, "%s: alloc/use counters don't match for %s (rofixup: %ld/%ld, srel: %ld/%ld)\n",
+	       __func__, h->root.root.string,
+	       eh->fdpic_cnts.rofixup_alloc,
+	       eh->fdpic_cnts.rofixup_used,
+	       eh->fdpic_cnts.srel_alloc,
+	       eh->fdpic_cnts.srel_used);
+    }
+  return true;
+}
+
+static void
+elf_xtensa_fdpic_check_allocations (struct bfd_link_info *info)
+{
+  elf_link_hash_traverse (elf_hash_table (info),
+			  elf_xtensa_fdpic_symbol_check_alloc,
+			  (void *) info);
+}
+
 static bool
 elf_xtensa_fdpic_finish_dynamic_sections (bfd *output_bfd,
 					  struct bfd_link_info *info)
@@ -5010,6 +5040,8 @@ elf_xtensa_fdpic_finish_dynamic_sections (bfd *output_bfd,
   htab = elf_xtensa_hash_table (info);
   if (htab == NULL)
     return false;
+
+  elf_xtensa_fdpic_check_allocations (info);
 
   if (elf_hash_table (info)->dynamic_sections_created)
     {
