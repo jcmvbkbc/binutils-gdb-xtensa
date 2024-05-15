@@ -1568,9 +1568,7 @@ elf_xtensa_check_relocs (bfd *abfd,
 	_bfd_error_handler
 	  (_("%pB: unexpected FDPIC-specific relocation"), abfd);
 
-      if ((got_cnt || gotfuncdesc_cnt || gotofffuncdesc_cnt
-	   || gottlsdesc_cnt || dataref_cnt)
-	  && htab->elf.sgot == NULL
+      if (htab->fdpic_p && htab->elf.sgot == NULL
 	  && !create_got_section (htab->elf.dynobj, info))
 	return false;
 
@@ -2094,10 +2092,10 @@ elf_xtensa_allocate_dynrelocs (struct elf_link_hash_entry *h, void *arg)
 
   if (eh->fdpic_cnts.funcdesc_cnt)
     {
-      if (! elf_xtensa_dynamic_symbol_p (h, info))
+      if (SYMBOL_FUNCDESC_LOCAL (info, h))
 	elf_xtensa_allocate_funcdesc (info, eh);
 
-      if (elf_xtensa_dynamic_symbol_p (&eh->elf, info)
+      if (!SYMBOL_FUNCDESC_LOCAL (info, h)
 	  || bfd_link_pic (info))
 	elf_xtensa_allocate_srelgot (htab, &eh->fdpic_cnts,
 				     eh->fdpic_cnts.funcdesc_cnt
@@ -4361,7 +4359,7 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 					 input_section, rel->r_offset);
 	      outrel.r_offset += (input_section->output_section->vma
 				  + input_section->output_offset);
-	      if (dynamic_symbol)
+	      if (!SYMBOL_FUNCDESC_LOCAL (info, h))
 		{
 		  outrel.r_info = ELF32_R_INFO (h->dynindx, r_type);
 		  outrel.r_addend = rel->r_addend;
@@ -4380,7 +4378,10 @@ elf_xtensa_relocate_section (bfd *output_bfd,
 					    sec, -1, target);
 		}
 	      else
-		need_reloc = 0;
+		{
+		  relocation = 0;
+		  need_reloc = 0;
+		}
 
 	      if (need_reloc)
 		elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel,
