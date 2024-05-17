@@ -3662,9 +3662,9 @@ elf_xtensa_fill_funcdesc (bfd *output_bfd,
     }
   else
     {
-      dynindx = elf_section_data (sec->output_section)->dynindx;
+      dynindx = sec ? elf_section_data (sec->output_section)->dynindx : 0;
       outrel.r_info = ELF32_R_INFO (dynindx, R_XTENSA_SYM32);
-      outrel.r_addend = target - sec->output_section->vma;
+      outrel.r_addend = sec ? target - sec->output_section->vma : 0;
       elf_xtensa_add_dynreloc (output_bfd, info, srel, &outrel, fdpic_cnts);
       bfd_put_32 (output_bfd, target, sgot->contents + offset);
 
