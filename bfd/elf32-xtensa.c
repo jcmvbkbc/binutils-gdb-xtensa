@@ -855,6 +855,15 @@ struct elf_xtensa_link_hash_table
     && elf_hash_table_id (elf_hash_table (p)) == XTENSA_ELF_DATA)	\
    ? (struct elf_xtensa_link_hash_table *) (p)->hash : NULL)
 
+static void
+elf_xtensa_init_fdpic_cnts (struct xtensa_fdpic_cnts *fdpic_cnts)
+{
+  memset (fdpic_cnts, 0, sizeof (*fdpic_cnts));
+  fdpic_cnts->funcdesc_offset = (bfd_vma) -1;
+  fdpic_cnts->gotfuncdesc_offset = (bfd_vma) -1;
+  fdpic_cnts->got_offset = (bfd_vma) -1;
+}
+
 /* Create an entry in an Xtensa ELF linker hash table.  */
 
 static struct bfd_hash_entry *
@@ -879,11 +888,7 @@ elf_xtensa_link_hash_newfunc (struct bfd_hash_entry *entry,
       struct elf_xtensa_link_hash_entry *eh = elf_xtensa_hash_entry (entry);
       eh->tlsfunc_refcount = 0;
       eh->tls_type = GOT_UNKNOWN;
-
-      memset (&eh->fdpic_cnts, 0, sizeof (eh->fdpic_cnts));
-      eh->fdpic_cnts.funcdesc_offset = (bfd_vma) -1;
-      eh->fdpic_cnts.gotfuncdesc_offset = (bfd_vma) -1;
-      eh->fdpic_cnts.got_offset = (bfd_vma) -1;
+      elf_xtensa_init_fdpic_cnts (&eh->fdpic_cnts);
     }
 
   return entry;
@@ -1652,6 +1657,7 @@ elf_xtensa_check_relocs (bfd *abfd,
 		++lc->dataref_cnt;
 	      lc->got_offset = (bfd_vma) -1;
 	      lc->funcdesc_offset = (bfd_vma) -1;
+	      lc->gotfuncdesc_offset = (bfd_vma) -1;
 	    }
 
 	  if (is_tlsfunc)
@@ -1726,6 +1732,22 @@ elf_xtensa_hide_symbol (struct bfd_link_info *info,
 			struct elf_link_hash_entry *h,
 			bool force_local)
 {
+  if (info->gc_sections && !h->mark)
+    {
+      struct elf_xtensa_link_hash_table *htab = elf_xtensa_hash_table (info);
+
+      if (htab->fdpic_p)
+	{
+	  struct elf_xtensa_link_hash_entry *eh = elf_xtensa_hash_entry (h);
+
+	  /* Make sure no relocation space is allocated for the symbol,
+	     then clear its refcounters as it's getting gc-swept.  */
+	  BFD_ASSERT (eh->fdpic_cnts.rofixup_alloc == 0
+		      && eh->fdpic_cnts.srel_alloc == 0);
+	  elf_xtensa_init_fdpic_cnts (&eh->fdpic_cnts);
+	}
+    }
+
   /* For a shared link, move the plt refcount to the got refcount to leave
      space for RELATIVE relocs.  */
   elf_xtensa_make_sym_local (info, h);
