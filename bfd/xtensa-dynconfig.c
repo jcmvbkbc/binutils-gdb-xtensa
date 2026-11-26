@@ -20,6 +20,7 @@
 #include "sysdep.h"
 #include "bfd.h"
 #include "libbfd.h"
+#include "libiberty.h"
 
 #define XTENSA_CONFIG_DEFINITION
 #include "xtensa-config.h"
@@ -63,6 +64,65 @@ dlerror (void)
 #endif /* !defined (HAVE_DLFCN_H) && defined (HAVE_WINDOWS_H)  */
 
 #define CONFIG_ENV_NAME "XTENSA_GNU_CONFIG"
+#define CONFIG_CPU_PLACEHOLDER '%'
+
+static const char *xtensa_core;
+
+const char *xtensa_get_core (void)
+{
+  return xtensa_core;
+}
+
+void xtensa_set_core (const char *core)
+{
+  xtensa_core = core;
+}
+
+static char *xtensa_get_config_path (void)
+{
+  char *path = getenv (CONFIG_ENV_NAME);
+  char *placeholder;
+  bool has_cpu_placeholder;
+  bool has_xtensa_core;
+
+  if (!path)
+    return NULL;
+
+  placeholder = strchr (path, CONFIG_CPU_PLACEHOLDER);
+  has_cpu_placeholder = (placeholder != NULL);
+  has_xtensa_core = (xtensa_core && xtensa_core[0] != 0);
+
+  if (has_cpu_placeholder)
+    {
+      if (!has_xtensa_core)
+	{
+	  xtensa_core = "default";
+	}
+
+      size_t xtensa_core_len = strlen (xtensa_core);
+      size_t len = strlen (path) + xtensa_core_len;
+      char *ret = (char *) xmalloc (len);
+
+      memcpy (ret, path, placeholder - path);
+      memcpy (ret + (placeholder - path), xtensa_core, xtensa_core_len);
+      strcpy (ret + (placeholder - path) + xtensa_core_len,
+	      placeholder + 1);
+      return ret;
+    }
+  else
+    {
+      if (has_xtensa_core)
+	{
+	  _bfd_error_handler (_("\"%s\" is defined but does not have Xtensa core placeholder"),
+			      CONFIG_ENV_NAME);
+	  abort ();
+	}
+      else
+	{
+	  return xstrdup (path);
+	}
+    }
+}
 
 const void *xtensa_load_config (const char *name ATTRIBUTE_UNUSED,
 				const void *no_plugin_def,
@@ -76,12 +136,13 @@ const void *xtensa_load_config (const char *name ATTRIBUTE_UNUSED,
 
       if (!init)
 	{
-	  const char *path = getenv (CONFIG_ENV_NAME);
+	  char *path = xtensa_get_config_path ();
 
 	  init = 1;
 	  if (!path)
 	    return no_plugin_def;
 	  handle = dlopen (path, RTLD_LAZY);
+	  free (path);
 	  if (!handle)
 	    {
 	      _bfd_error_handler (_("%s is defined but could not be loaded: %s"),
