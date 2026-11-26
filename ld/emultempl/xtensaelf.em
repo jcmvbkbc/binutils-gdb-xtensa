@@ -56,17 +56,26 @@ static bool xtensa_use_literal_pages = false;
    This option is defined in BDF library.  */
 extern int elf32xtensa_abi;
 
+static char big_output_format[] = "${BIG_OUTPUT_FORMAT}";
+static char little_output_format[] = "${LITTLE_OUTPUT_FORMAT}";
 
 static char *
 elf_xtensa_choose_target (int argc ATTRIBUTE_UNUSED,
 			  char **argv ATTRIBUTE_UNUSED)
 {
-  if (XCHAL_HAVE_BE)
-    return "${BIG_OUTPUT_FORMAT}";
-  else
-    return "${LITTLE_OUTPUT_FORMAT}";
+  return "uninitialized-target-name";
 }
 
+static void
+elf_xtensa_after_parse (void)
+{
+  if (XCHAL_HAVE_BE)
+    default_target = big_output_format;
+  else
+    default_target = little_output_format;
+
+  after_parse_default ();
+}
 
 static void
 elf_xtensa_before_parse (void)
@@ -1935,6 +1944,7 @@ PARSE_AND_LIST_LONGOPTS='
   { "no-literal-movement", no_argument, NULL, OPTION_NO_LITERAL_MOVEMENT},
   { "abi-windowed", no_argument, NULL, OPTION_ABI_WINDOWED},
   { "abi-call0", no_argument, NULL, OPTION_ABI_CALL0},
+  { "mcpu", required_argument, NULL, OPTION_MCPU},
 '
 
 PARSE_AND_LIST_OPTIONS='
@@ -1945,6 +1955,9 @@ PARSE_AND_LIST_OPTIONS='
   --abi-windowed              Choose windowed ABI for the output object\n"));
   fprintf (file, _("\
   --abi-call0                 Choose call0 ABI for the output object\n"));
+
+  fprintf (file, _("\
+  --mcpu=XTENSA_CORE          Use specific Xtensa core name to load dynconfig\n"));
 '
 
 PARSE_AND_LIST_ARGS_CASES='
@@ -1963,6 +1976,9 @@ PARSE_AND_LIST_ARGS_CASES='
     case OPTION_ABI_CALL0:
       elf32xtensa_abi = XTHAL_ABI_CALL0;
       break;
+    case OPTION_MCPU:
+      xtensa_set_core (optarg);
+      break;
 '
 
 # Replace some of the standard ELF functions with our own versions.
@@ -1971,3 +1987,4 @@ LDEMUL_BEFORE_PARSE=elf_xtensa_before_parse
 LDEMUL_AFTER_OPEN=elf_xtensa_after_open
 LDEMUL_CHOOSE_TARGET=elf_xtensa_choose_target
 LDEMUL_BEFORE_ALLOCATION=elf_xtensa_before_allocation
+LDEMUL_AFTER_PARSE=elf_xtensa_after_parse
