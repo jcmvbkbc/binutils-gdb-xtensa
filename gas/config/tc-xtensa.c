@@ -740,6 +740,8 @@ enum
 
   option_abs32_rela,
   option_no_abs32_rela,
+
+  option_mcpu,
 };
 
 const char md_shortopts[] = "";
@@ -826,6 +828,8 @@ const struct option md_longopts[] =
 
   { "abs32-rela", no_argument, NULL, option_abs32_rela },
   { "no-abs32-rela", no_argument, NULL, option_no_abs32_rela },
+
+  { "mcpu", required_argument, NULL, option_mcpu },
 
   { NULL, no_argument, NULL, 0 }
 };
@@ -1069,6 +1073,17 @@ md_parse_option (int c, const char *arg)
     case option_no_abs32_rela:
       use_abs32_rela = false;
       return 1;
+
+    case option_mcpu:
+      {
+	const char *p;
+
+	for (p = arg; *p; ++p)
+	  if (! (ISALNUM (*p) || *p == '_'))
+	    as_fatal (_("invalid character in the CPU core name"));
+	xtensa_set_core (arg);
+	return 1;
+      }
 
     default:
       return 0;
@@ -9105,15 +9120,27 @@ static void
 xtensa_add_config_info (void)
 {
   asection *info_sec;
-  char data[100];
+  const char *xtensa_core;
+  char *data;
   char *p;
   int sz;
 
   info_sec = subseg_new (".xtensa.info", 0);
   bfd_set_section_flags (info_sec, SEC_HAS_CONTENTS | SEC_READONLY);
 
-  sz = 1 + sprintf (data, "USE_ABSOLUTE_LITERALS=%d\nABI=%d\n",
-		    XSHAL_USE_ABSOLUTE_LITERALS, xtensa_abi_choice ());
+  xtensa_core = xtensa_get_core ();
+  if (xtensa_core)
+    xtensa_core = xasprintf ("CORE_NAME=\"%s\"\n", xtensa_core);
+
+  data = xasprintf ("USE_ABSOLUTE_LITERALS=%d\n"
+		    "ABI=%d\n"
+		    "%s"
+		    "...", /* space for alignment */
+		    XSHAL_USE_ABSOLUTE_LITERALS,
+		    xtensa_abi_choice (),
+		    xtensa_core ? xtensa_core : "");
+
+  sz = strlen (data) - 3;
 
   /* Add enough null terminators to pad to a word boundary.  */
   do
@@ -9140,6 +9167,8 @@ xtensa_add_config_info (void)
   /* Finally, write the descriptor.  */
   p = frag_more (sz);
   memcpy (p, data, sz);
+  free (data);
+  free ((void *) xtensa_core);
 }
 
 
