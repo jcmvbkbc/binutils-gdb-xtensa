@@ -5292,7 +5292,7 @@ xg_init_global_config (void)
 }
 
 void
-xtensa_init (int argc ATTRIBUTE_UNUSED, char **argv ATTRIBUTE_UNUSED)
+xtensa_after_parse_args (void)
 {
   xg_init_global_config ();
 }

@@ -327,6 +327,7 @@ typedef struct xtensa_segment_info_struct
 
 
 extern const char *xtensa_target_format (void);
+extern void xtensa_after_parse_args (void);
 extern void xtensa_init_fix_data (struct fix *);
 extern void xtensa_frag_init (fragS *);
 extern int xtensa_force_relocation (struct fix *);
@@ -346,13 +347,12 @@ extern void xtensa_handle_align (fragS *);
 extern char *xtensa_section_rename (const char *);
 extern offsetT xtensa_leb128_frag_size (const fragS *, offsetT);
 
-/* We need to set the target endianness in xtensa_init and not in md_begin.
+/* We need to set the target endianness after arguments parsing but
+   before the md_begin.
    This is because xtensa_target_format is called before md_begin, and we
    want to have all non-statically initialized fields initialized.  */
 
-#define HOST_SPECIAL_INIT xtensa_init
-extern void xtensa_init (int, char **);
-
+#define md_after_parse_args()		xtensa_after_parse_args ()
 #define TARGET_FORMAT			xtensa_target_format ()
 #define TARGET_ARCH			bfd_arch_xtensa
 #define TC_SEGMENT_INFO_TYPE		xtensa_segment_info
