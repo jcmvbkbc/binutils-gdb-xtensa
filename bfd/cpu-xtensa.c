@@ -21,6 +21,28 @@
 #include "sysdep.h"
 #include "bfd.h"
 #include "libbfd.h"
+#include "xtensa-dynconfig.h"
+
+static bool
+scan (const bfd_arch_info_type *info, const char *string)
+{
+  /* First test for an exact match.  */
+  if (strcasecmp (string, info->printable_name) == 0)
+    return true;
+
+  /* If there is a prefix of "xtensa:" then skip it.  */
+  const char * colon;
+  if ((colon = strchr (string, ':')) != NULL)
+    {
+      if (strncasecmp (string, "xtensa", colon - string) != 0)
+	return false;
+      string = colon + 1;
+    }
+
+  xtensa_set_core (string);
+
+  return true;
+}
 
 const bfd_arch_info_type bfd_xtensa_arch =
 {
@@ -34,7 +56,7 @@ const bfd_arch_info_type bfd_xtensa_arch =
   4,				/* Section align power.  */
   true,				/* The default?  */
   bfd_default_compatible,	/* Architecture comparison fn.  */
-  bfd_default_scan,		/* String to architecture convert fn.  */
+  scan,				/* String to architecture convert fn.  */
   bfd_arch_default_fill,	/* Default fill.  */
   NULL,				/* Next in list.  */
   0 /* Maximum offset of a reloc from the start of an insn.  */
