@@ -129,6 +129,14 @@ extern const struct xtensa_config_v2 *xtensa_get_config_v2 (void);
 extern const struct xtensa_config_v3 *xtensa_get_config_v3 (void);
 extern const struct xtensa_config_v4 *xtensa_get_config_v4 (void);
 
+#ifndef XTHAL_ABI_WINDOWED
+#define XTHAL_ABI_WINDOWED 0
+#endif
+
+#ifndef XTHAL_ABI_CALL0
+#define XTHAL_ABI_CALL0 1
+#endif
+
 #ifdef XTENSA_CONFIG_DEFINITION
 
 #ifndef XCHAL_HAVE_MUL32_HIGH
@@ -177,14 +185,6 @@ extern const struct xtensa_config_v4 *xtensa_get_config_v4 (void);
 
 #ifndef XCHAL_MMU_MIN_PTE_PAGE_SIZE
 #define XCHAL_MMU_MIN_PTE_PAGE_SIZE 1
-#endif
-
-#ifndef XTHAL_ABI_WINDOWED
-#define XTHAL_ABI_WINDOWED 0
-#endif
-
-#ifndef XTHAL_ABI_CALL0
-#define XTHAL_ABI_CALL0 1
 #endif
 
 #ifndef XCHAL_M_STAGE
@@ -492,11 +492,7 @@ const struct xtensa_config_v4 xtensa_config_v4 = { \
 
 
 #undef XSHAL_ABI
-#undef XTHAL_ABI_WINDOWED
-#undef XTHAL_ABI_CALL0
 #define XSHAL_ABI			(xtensa_get_config_v1 ()->xshal_abi)
-#define XTHAL_ABI_WINDOWED		(xtensa_get_config_v1 ()->xthal_abi_windowed)
-#define XTHAL_ABI_CALL0			(xtensa_get_config_v1 ()->xthal_abi_call0)
 
 
 #undef XCHAL_M_STAGE
