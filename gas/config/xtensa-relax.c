@@ -296,8 +296,12 @@ static string_pattern_pair widen_spec_list[] =
   {"l32i %at,%as,%imm | %at!=%as ? IsaUseConst16",
    "const16 %at,HI16U(%imm); const16 %at,LOW16U(%imm); add %at,%at,%as; l32i %at,%at,0"},
 
+  /* Widening loops.  These load the loop end as an absolute address,
+     which nothing relocates in FDPIC code (the body would run once), so
+     they are not used for FDPIC: a loop body too long for the LOOP
+     instruction is an error there instead.  */
   /* Widening loops with literals.  */
-  {"loop %as,%label | %as!=1 ? IsaUseLoops ? IsaUseL32R",
+  {"loop %as,%label | %as!=1 ? IsaUseLoops ? IsaUseL32R ? no-IsaUseFDPIC",
    "loop %as,%LABEL;"
    "rsr.lend    %as;"		/* LEND */
    "wsr.lbeg    %as;"		/* LBEG */
@@ -309,7 +313,7 @@ static string_pattern_pair widen_spec_list[] =
    "rsr.lcount    %as;"		/* LCOUNT */
    "addi    %as, %as, 1;"
    "LABEL"},
-  {"loopgtz %as,%label | %as!=1 ? IsaUseLoops ? IsaUseL32R",
+  {"loopgtz %as,%label | %as!=1 ? IsaUseLoops ? IsaUseL32R ? no-IsaUseFDPIC",
    "beqz    %as,%label;"
    "bltz    %as,%label;"
    "loopgtz %as,%LABEL;"
@@ -323,7 +327,7 @@ static string_pattern_pair widen_spec_list[] =
    "rsr.lcount    %as;"		/* LCOUNT */
    "addi    %as, %as, 1;"
    "LABEL"},
-  {"loopnez %as,%label | %as!=1 ? IsaUseLoops ? IsaUseL32R",
+  {"loopnez %as,%label | %as!=1 ? IsaUseLoops ? IsaUseL32R ? no-IsaUseFDPIC",
    "beqz     %as,%label;"
    "loopnez %as,%LABEL;"
    "rsr.lend    %as;"		/* LEND */
@@ -338,7 +342,7 @@ static string_pattern_pair widen_spec_list[] =
    "LABEL"},
 
   /* Widening loops with const16.  */
-  {"loop %as,%label | %as!=1 ? IsaUseLoops ? IsaUseConst16",
+  {"loop %as,%label | %as!=1 ? IsaUseLoops ? IsaUseConst16 ? no-IsaUseFDPIC",
    "loop %as,%LABEL;"
    "rsr.lend    %as;"		/* LEND */
    "wsr.lbeg    %as;"		/* LBEG */
@@ -349,7 +353,7 @@ static string_pattern_pair widen_spec_list[] =
    "rsr.lcount    %as;"		/* LCOUNT */
    "addi    %as, %as, 1;"
    "LABEL"},
-  {"loopgtz %as,%label | %as!=1 ? IsaUseLoops ? IsaUseConst16",
+  {"loopgtz %as,%label | %as!=1 ? IsaUseLoops ? IsaUseConst16 ? no-IsaUseFDPIC",
    "beqz    %as,%label;"
    "bltz    %as,%label;"
    "loopgtz %as,%LABEL;"
@@ -362,7 +366,7 @@ static string_pattern_pair widen_spec_list[] =
    "rsr.lcount    %as;"		/* LCOUNT */
    "addi    %as, %as, 1;"
    "LABEL"},
-  {"loopnez %as,%label | %as!=1 ? IsaUseLoops ? IsaUseConst16",
+  {"loopnez %as,%label | %as!=1 ? IsaUseLoops ? IsaUseConst16 ? no-IsaUseFDPIC",
    "beqz     %as,%label;"
    "loopnez %as,%LABEL;"
    "rsr.lend    %as;"		/* LEND */
@@ -1575,6 +1579,8 @@ transition_applies (insn_pattern *initial_insn,
 		 && produce_flix == FLIX_ALL);
 	  else if (!strcmp (option_name, "Booleans"))
 	    option_available = (XCHAL_HAVE_BOOLEANS == 1);
+	  else if (!strcmp (option_name, "FDPIC"))
+	    option_available = xg_fdpic_p ();
 	  else
 	    as_warn (_("invalid configuration option '%s' in transition rule '%s'"),
 		     req_or_option->option_name, from_string);

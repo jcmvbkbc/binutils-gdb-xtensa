@@ -1,4 +1,4 @@
-#as:
+#as: --no-fdpic
 #objdump: -d
 
 #...
