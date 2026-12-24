@@ -651,6 +651,9 @@ static bool enforce_three_byte_loop_align = false;
 static bool opt_linkrelax = true;
 static bool xtensa_fdpic = DEFAULT_FDPIC;
 
+/* For the relaxation tables (xtensa-relax.c).  */
+bool xg_fdpic_p (void) { return xtensa_fdpic; }
+
 /* When workaround_short_loops is TRUE, all loops with early exits must
    have at least 3 instructions.  workaround_all_short_loops is a modifier
    to the workaround_short_loop flag.  In addition to the

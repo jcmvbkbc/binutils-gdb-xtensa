@@ -171,6 +171,8 @@ extern TransitionTable *xg_build_simplify_table (transition_cmp_fn);
 extern TransitionTable *xg_build_widen_table (transition_cmp_fn);
 
 extern bool xg_has_userdef_op_fn (OpType);
+/* Provided by the assembler: true when producing FDPIC output.  */
+extern bool xg_fdpic_p (void);
 extern long xg_apply_userdef_op_fn (OpType, long);
 
 enum flix_level
